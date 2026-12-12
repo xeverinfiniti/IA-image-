@@ -55,6 +55,22 @@ Sur Colab : `python app.py --share` génère un lien public `*.gradio.live`.
 
 Ne jamais entraîner en local : utiliser Kaggle Notebooks (30 h/semaine gratuites, 2 GPU T4) pour le fine-tuning de GeoCLIP sur MP-16 / IM2GPS.
 
+## 🌱 Impact environnemental
+
+Optimisations intégrées au code :
+- **Cache d'analyses** : une photo est analysée une seule fois, jamais deux (hash du fichier)
+- **Cache d'adresses** : les appels reverse geocoding répétés sont réutilisés
+- **Quantification int8** de CLIP sur CPU : ~2 à 4× moins de calcul par analyse
+- **Réduction d'image à 512 px** avant analyse (CLIP travaille en 224 px : zéro perte utile)
+- **Limitation à 4 threads** : pas de sur-sollicitation du processeur
+- **Pas d'IA inutile** : si le GPS EXIF existe, l'IA n'est pas lancée
+
+Gestes qui comptent côté utilisation :
+- Ferme la session Colab quand tu as fini (un serveur GPU allumé pour rien = énergie gaspillée)
+- Privilégie le **CPU** pour quelques photos, le GPU seulement pour des lots
+- Lance les gros traitements la nuit : le réseau électrique est moins carboné
+- Un entraînement sur Kaggle reste raisonnable : 30 h/semaine gratuites, pas besoin de plus
+
 ## ⚖️ Légal
 
 Respecter la vie privée (RGPD) et les quotas de l'API Nominatim (1 requête/seconde max).

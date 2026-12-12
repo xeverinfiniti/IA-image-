@@ -7,9 +7,11 @@ from photo_detect.exif_reader import read_exif
 from photo_detect.geocode import reverse_geocode
 from photo_detect.credibility import photo_credibility, aggregate_credibility
 from photo_detect.refine import refine_predictions
+from photo_detect.result_cache import ResultCache
 
 _geolocator = None
 _analyzer = None
+_ai_cache = ResultCache()
 
 MAX_PHOTOS = 10
 
@@ -62,6 +64,22 @@ def format_settings(settings):
     return " · ".join(rows)
 
 
+def _ai_results(image_path):
+    cached = _ai_cache.get(image_path, "ai")
+    if cached:
+        return cached.get("predictions"), cached.get("content")
+
+    predictions = get_geolocator().predict(image_path, top_k=15)
+    content = None
+    try:
+        content = get_analyzer().analyze(image_path)
+    except Exception:
+        content = None
+
+    _ai_cache.put(image_path, {"predictions": predictions, "content": content}, "ai")
+    return predictions, content
+
+
 def analyze_photo(image_path, use_ai=True):
     lines = [f"### 📷 `{image_path.split('/')[-1]}`", ""]
     position = None
@@ -109,7 +127,10 @@ def analyze_photo(image_path, use_ai=True):
 
     if use_ai:
         try:
-            predictions = get_geolocator().predict(image_path, top_k=15)
+            if predictions is None:
+                predictions, content = _ai_results(image_path)
+            if not predictions:
+                raise RuntimeError("aucune prédiction")
             lines.append("## 🌍 Lieu estimé par l'IA (GeoCLIP + clustering)")
             lines.append("")
             lines.append("| # | Latitude | Longitude | Probabilité |")
@@ -159,8 +180,7 @@ def analyze_photo(image_path, use_ai=True):
             except Exception:
                 pass
 
-            try:
-                content = get_analyzer().analyze(image_path)
+            if content:
                 lines.append("")
                 lines.append("## 🏷️ Indices visuels (CLIP)")
                 scene = ", ".join(label for label, _ in content["scene"])
@@ -169,8 +189,8 @@ def analyze_photo(image_path, use_ai=True):
                 lines.append(f"- **Scène :** {scene}")
                 lines.append(f"- **Saison :** {saison} ({score_saison:.0%})")
                 lines.append(f"- **Moment de la journée :** {moment} ({score_moment:.0%})")
-            except Exception as error:
-                lines.append(f"\n*Analyse CLIP indisponible : {error}*")
+            else:
+                lines.append("\n*Analyse CLIP indisponible*")
         except Exception as error:
             lines.append(f"❌ **Erreur IA :** {error}")
     else:
