@@ -6,6 +6,7 @@ import gradio as gr
 from photo_detect.exif_reader import read_exif
 from photo_detect.geocode import reverse_geocode
 from photo_detect.credibility import photo_credibility, aggregate_credibility
+from photo_detect.refine import refine_predictions
 
 _geolocator = None
 _analyzer = None
@@ -104,26 +105,52 @@ def analyze_photo(image_path, use_ai=True):
 
     predictions = None
     content = None
+    coherence = 0.0
 
     if use_ai:
         try:
-            predictions = get_geolocator().predict(image_path, top_k=5)
-            lines.append("## 🌍 Lieu estimé par l'IA (GeoCLIP)")
+            predictions = get_geolocator().predict(image_path, top_k=15)
+            lines.append("## 🌍 Lieu estimé par l'IA (GeoCLIP + clustering)")
             lines.append("")
             lines.append("| # | Latitude | Longitude | Probabilité |")
             lines.append("|---|---|---|---|")
-            for i, p in enumerate(predictions, 1):
+            for i, p in enumerate(predictions[:5], 1):
                 lines.append(
                     f"| {i} | {p['latitude']:.3f} | {p['longitude']:.3f} | {p['confidence']*100:.2f} % |"
                 )
-            best = predictions[0]
+
+            refinement = refine_predictions(predictions)
+            best = {
+                "latitude": refinement["latitude"],
+                "longitude": refinement["longitude"],
+                "confidence": predictions[0]["confidence"],
+            }
+            coherence = refinement["coherence"]
+            lines.append("")
+            lines.append(
+                f"🧭 **Position retenue (centre de {refinement['n_members']} prédictions regroupées) :** "
+                f"`{best['latitude']:.4f}, {best['longitude']:.4f}`"
+            )
+            lines.append(
+                f"🧩 **Cohérence géographique : {coherence:.0%}** — "
+                + ("les prédictions convergent vers la même zone (bon signe)" if coherence >= 0.7
+                   else "les prédictions sont dispersées (lieu difficile à cerner)" if coherence >= 0.4
+                   else "prédictions très dispersées : résultats peu fiables pour cette image")
+            )
             position = (best["latitude"], best["longitude"])
             map_points.append({
                 "lat": best["latitude"],
                 "lon": best["longitude"],
-                "label": "Prédiction IA",
-                "weight": round(best["confidence"] * 100, 2),
+                "label": "Position retenue",
+                "weight": round(coherence * 100),
             })
+            for p in predictions[:5]:
+                map_points.append({
+                    "lat": p["latitude"],
+                    "lon": p["longitude"],
+                    "label": f"Prédiction ({p['confidence']*100:.2f} %)",
+                    "weight": round(p["confidence"] * 100, 2),
+                })
 
             try:
                 address = reverse_geocode(best["latitude"], best["longitude"])
@@ -156,7 +183,7 @@ def analyze_photo(image_path, use_ai=True):
     return {
         "lines": lines,
         "position": position,
-        "credibility": photo_credibility(exif, predictions, content),
+        "credibility": min(95.0, photo_credibility(exif, predictions, content) + coherence * 10),
         "map_points": map_points,
         "has_gps": False,
     }
