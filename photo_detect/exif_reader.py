@@ -1,6 +1,13 @@
 from PIL import Image
 from PIL.ExifTags import TAGS, GPSTAGS
 
+try:
+    from pillow_heif import register_heif_opener
+
+    register_heif_opener()
+except ImportError:
+    pass
+
 EXIF_IFD_ID = 0x8769
 GPS_IFD_ID = 0x8825
 
