@@ -309,6 +309,8 @@ def build():
         blocks_kwargs["theme"] = gr.themes.Soft()
         blocks_kwargs["css"] = CUSTOM_CSS
     with gr.Blocks(**blocks_kwargs) as demo:
+                q = nouvelle_question()
+        state_question = gr.State(q)
         gr.Markdown(
             "# 📸 Photo Detect IA\n"
             "Glisse une ou plusieurs photos : je te dis **quand** elles ont été prises (EXIF) et **où**"
@@ -322,6 +324,8 @@ def build():
                     file_types=["image"],
                     label=f"Tes photos (jusqu'à {MAX_PHOTOS} — plusieurs = meilleure crédibilité)",
                 )
+                                analyze_btn = gr.Button("🔍 Analyser", variant="primary", size="lg")
+            with gr.Column(scale=1):
                 use_ai = gr.Checkbox(value=True, label="Utiliser l'IA si pas de GPS (plus lent au premier lancement)")
                 analyze_btn = gr.Button("🔍 Analyser", variant="primary", size="lg")
             with gr.Column(scale=1):
