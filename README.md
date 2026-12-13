@@ -74,3 +74,19 @@ Gestes qui comptent côté utilisation :
 ## ⚖️ Légal
 
 Respecter la vie privée (RGPD) et les quotas de l'API Nominatim (1 requête/seconde max).
+
+## 📜 Licence
+
+© 2025 **xeverinfiniti** — **Photo Detect IA**
+
+Ce projet est sous licence **CC BY-NC-SA 4.0**
+([résumé en français](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr)) :
+- ✅ Utilisation, modification et partage **gratuits** pour tout usage **non commercial**
+- 📌 Crédit obligatoire : « xeverinfiniti — Photo Detect IA »
+- ♻️ Les versions modifiées restent sous la même licence
+- 🚫 Usage **commercial** : uniquement avec autorisation écrite de l'auteur
+
+Les **modèles entraînés** (`geoloc_head.pt`, modèle France…) ne sont **pas** couverts
+par cette licence : ils appartiennent à leur auteur et ne sont pas distribués dans ce dépôt.
+
+Dataset d'entraînement : [OSV-5M](https://huggingface.co/datasets/osv5m/osv5m) (CC BY-SA 4.0).
