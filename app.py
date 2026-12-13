@@ -8,6 +8,7 @@ from photo_detect.geocode import reverse_geocode
 from photo_detect.credibility import photo_credibility, aggregate_credibility
 from photo_detect.refine import refine_predictions
 from photo_detect.result_cache import ResultCache
+from photo_detect.antibot import verifier_debit, verifier_reponse, nouvelle_question
 
 _geolocator = None
 _analyzer = None
@@ -248,6 +249,43 @@ def analyze(image_paths, use_ai=True):
     map_html = build_map_html(map_points)
 
     return "\n".join(summary + details), map_html
+
+
+def analyze_securise(image_paths, use_ai, reponse, question, request: gr.Request = None):
+    """Analyse protégée par l'anti-bot : limite d'utilisation + test humain.
+
+    S'exécute AVANT chaque analyse. En cas d'échec, on renvoie un message clair
+    et une NOUVELLE question (pour que le visiteur puisse réessayer).
+    """
+    # 1) Qui demande ? L'adresse IP du visiteur sert de clé pour le compteur.
+    #    Si l'IP est inconnue (certains tunnels), tous partagent un même quota :
+    #    plus restrictif mais toujours protégé.
+    visiteur = "anonyme"
+    if request is not None and getattr(request, "client", None) is not None:
+        if request.client.host:
+            visiteur = request.client.host
+
+    autorise, message = verifier_debit(visiteur)
+    if not autorise:
+        q = nouvelle_question()
+        return message, "", q, q["question"]
+
+    # 2) Test humain : la réponse doit correspondre à la question affichée
+    bonne = question.get("reponse", "") if isinstance(question, dict) else ""
+    if not verifier_reponse(bonne, reponse or ""):
+        q = nouvelle_question()
+        return (
+            "🤖 **Test anti-robot raté.** Réponds à la nouvelle question ci-dessous, "
+            "puis relance l'analyse.",
+            "",
+            q,
+            q["question"],
+        )
+
+    # 3) Tout est bon → analyse normale, puis on prépare une nouvelle question
+    texte, carte = analyze(image_paths, use_ai=use_ai)
+    q = nouvelle_question()
+    return texte, carte, q, q["question"]
 
 
 CUSTOM_CSS = """
